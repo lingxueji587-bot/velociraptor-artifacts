@@ -1,0 +1,36 @@
+name: SilverFox.Truesight.Driver
+description: |
+  SilverFox / ValleyRAT BYOVD check: the TrueSight.sys driver is loaded via the
+  TCLService kernel service from C:\Windows\Temp\ranchserv.jpg (a copy of the
+  driver) and exposes the \Device\TrueSight device with 9 IOCTLs.
+
+  This artifact checks the TCLService registry key and hashes the known driver
+  image locations. The TrueSight driver itself is a legitimate Adlice RogueKiller
+  component, so a hash match alone is only a lead: correlate with the service
+  image path and the device handle.
+
+author: silverfox-oss
+type: CLIENT
+
+parameters:
+  - name: DriverHash
+    default: "1db3ff6e4c3a22a8c34c05328de28e076564166d06fc8cb8ba00d2276c414f3a"
+    description: SHA-256 of the TrueSight.sys component (lowercase)
+  - name: DriverGlobs
+    default: '["C:\\Windows\\Temp\\ranchserv.jpg", "C:\\Windows\\Temp\\**\\*.sys", "C:\\Windows\\System32\\drivers\\TrueSight.sys"]'
+
+sources:
+  - name: Service
+    query: |
+      SELECT OSPath, Name AS ServiceName,
+             Data.ImagePath AS ImagePath,
+             Data.Start AS Start,
+             Data.Type AS Type
+      FROM glob(globs="HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\TCLService",
+                accessor="registry")
+
+  - name: DriverFiles
+    query: |
+      SELECT OSPath, Size, hash(path=OSPath).SHA256 AS SHA256
+      FROM glob(globs=parse_json(string=DriverGlobs))
+      WHERE hash(path=OSPath).SHA256 =~ DriverHash

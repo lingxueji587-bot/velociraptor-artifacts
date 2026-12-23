@@ -1,0 +1,56 @@
+Description = SilverFox / ValleyRAT registry hives (Micrkusite, Run keys, Defender exclusions)
+Author = silverfox-oss
+Version = 1.0
+Id = 2c4f7d1e-8a3b-4c6e-b9d0-5e7f1a2b3c4d
+RecreateDirectories = True
+
+Targets =
+    {
+        Name = Registry - SOFTWARE
+        Category = Registry
+        Path = C:\Windows\System32\config
+        Recursive = False
+        FileMask = SOFTWARE
+    }
+    {
+        Name = Registry - SYSTEM
+        Category = Registry
+        Path = C:\Windows\System32\config
+        Recursive = False
+        FileMask = SYSTEM
+    }
+    {
+        Name = Registry - SAM
+        Category = Registry
+        Path = C:\Windows\System32\config
+        Recursive = False
+        FileMask = SAM
+    }
+    {
+        Name = Registry - SECURITY
+        Category = Registry
+        Path = C:\Windows\System32\config
+        Recursive = False
+        FileMask = SECURITY
+    }
+    {
+        Name = Registry - DEFAULT
+        Category = Registry
+        Path = C:\Windows\System32\config
+        Recursive = False
+        FileMask = DEFAULT
+    }
+    {
+        Name = Registry - User NTUSER.DAT
+        Category = Registry
+        Path = C:\Users
+        Recursive = True
+        FileMask = NTUSER.DAT
+    }
+    {
+        Name = Registry - User UsrClass.dat
+        Category = Registry
+        Path = C:\Users
+        Recursive = True
+        FileMask = UsrClass.dat
+    }

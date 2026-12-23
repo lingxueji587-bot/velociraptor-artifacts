@@ -1,0 +1,49 @@
+Description = SilverFox / ValleyRAT host triage
+Author = silverfox-oss
+Version = 1.0
+Id = 7b9e2f5a-9c1d-4f4e-9f7b-6a2b3c4d5e6f
+RecreateDirectories = True
+
+Targets =
+    {
+        Name = SilverFox - Temp driver image
+        Category = SilverFox
+        Path = C:\Windows\Temp
+        Recursive = False
+        FileMask = ranchserv.jpg
+    }
+    {
+        Name = SilverFox - Common Files payload
+        Category = SilverFox
+        Path = C:\Program Files\Common Files
+        Recursive = False
+        FileMask = scvhost.exe
+    }
+    {
+        Name = Scheduled tasks
+        Category = SilverFox
+        Path = C:\Windows\System32\Tasks
+        Recursive = True
+        FileMask = *
+    }
+    {
+        Name = Defender operational event log
+        Category = SilverFox
+        Path = C:\Windows\System32\winevt\Logs
+        Recursive = False
+        FileMask = Microsoft-Windows-Windows Defender%4Operational.evtx
+    }
+    {
+        Name = PowerShell operational event log
+        Category = SilverFox
+        Path = C:\Windows\System32\winevt\Logs
+        Recursive = False
+        FileMask = Microsoft-Windows-PowerShell%4Operational.evtx
+    }
+    {
+        Name = Public folder
+        Category = SilverFox
+        Path = C:\Users\Public
+        Recursive = True
+        FileMask = *
+    }

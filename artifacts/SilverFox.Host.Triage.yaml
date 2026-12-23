@@ -1,0 +1,95 @@
+name: SilverFox.Host.Triage
+description: |
+  SilverFox / ValleyRAT host triage.
+
+  Collects the host-side artifacts that the SilverFox loader leaves behind:
+  - Services: TCLService or a driver whose image lives in a non-binary path
+  - MicrkusiteRegistry: HKCU\Software\Micrkusite (ehost*, dint, assion, ftime)
+  - RunKeyPersistence: Run/RunOnce values masquerading as SecurityHealth
+  - DefenderExclusions: Defender path/extensions/process exclusion entries
+  - ScheduledTasks: Task1 or MicrosoftEdgeUpdateTask<6-8 chars>
+  - HashHits: files matching the known SHA-256 set
+  - KnownPaths: known dropped files
+  - Network: netstat connections to the C2 address
+
+  Read-only: the artifact only reads registry keys, files and netstat.
+
+author: silverfox-oss
+type: CLIENT
+
+parameters:
+  - name: HashGlobs
+    default: '["C:\\Windows\\Temp\\**", "C:\\Program Files\\Common Files\\**", "C:\\ProgramData\\**", "C:\\Users\\Public\\**"]'
+    description: JSON array of directory globs to hash-scan
+  - name: MaxHashSize
+    default: 134217728
+    type: int
+  - name: C2IP
+    default: "8.218.106.149"
+    description: Known C2 IP address
+  - name: TaskNameRegex
+    default: "^(MicrosoftEdgeUpdateTask[a-z0-9]{6,8}|Task1)$"
+    description: Scheduled task file name pattern
+
+sources:
+  - name: Services
+    query: |
+      SELECT Name AS ServiceName,
+             Data.ImagePath AS ImagePath,
+             Data.Start AS Start,
+             Data.Type AS Type
+      FROM glob(globs="HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\*",
+                accessor="registry")
+      WHERE Name =~ "(?i)TCLService"
+         OR Data.ImagePath =~ "(?i)\\.(jpg|jpeg|png|bmp|gif|tmp)($|\\s)"
+      ORDER BY Name
+
+  - name: MicrkusiteRegistry
+    query: |
+      SELECT OSPath, Data
+      FROM glob(globs="HKEY_USERS\\*\\Software\\Micrkusite",
+                accessor="registry")
+
+  - name: RunKeyPersistence
+    query: |
+      SELECT OSPath AS Path, Name, Data
+      FROM glob(globs=["HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run\\*",
+                       "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\RunOnce\\*",
+                       "HKEY_USERS\\*\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\\*",
+                       "HKEY_USERS\\*\\Software\\Microsoft\\Windows\\CurrentVersion\\RunOnce\\*"],
+                accessor="registry")
+      WHERE Name =~ "(?i)SecurityHealth"
+
+  - name: DefenderExclusions
+    query: |
+      SELECT OSPath AS Path, Name, Data
+      FROM glob(globs=["HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows Defender\\Exclusions\\Paths\\*",
+                       "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows Defender\\Exclusions\\Extensions\\*",
+                       "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows Defender\\Exclusions\\Processes\\*"],
+                accessor="registry")
+
+  - name: ScheduledTasks
+    query: |
+      SELECT OSPath, Name, Size, Mtime
+      FROM glob(globs="C:\\Windows\\System32\\Tasks\\**")
+      WHERE Name =~ TaskNameRegex
+
+  - name: HashHits
+    query: |
+      LET KnownHashes = "^(6D6BA2BC9AD414837826F7278BC3E0116F1AEDA02D0C2284ED65819F5D9180A8|AFBAA946F34DA2A41218D288461EEA42CB8991F3172B2A3811981061EBF3EF2D|8359C28362F9B1361F0768D930508845D0B13615B8246A145FDCD4C6229CB95B|310A1B9D63AEF275C93B3387A2652EE2261DC1A8E4A8B4537DBE03DBAE79B955|4F67662AE285337B17E537147E4783A6F307B25D61B362E7908B2595C4188F2A|8A39F8CD0918FB04EBF9E78053DFFB5E15E73F3E48FB1C824A0A13581AC75041)$"
+      SELECT OSPath, Size, hash(path=OSPath).SHA256 AS SHA256
+      FROM glob(globs=parse_json(string=HashGlobs))
+      WHERE Size > 0 AND Size < MaxHashSize
+        AND hash(path=OSPath).SHA256 =~ KnownHashes
+
+  - name: KnownPaths
+    query: |
+      SELECT OSPath, Size, Mtime
+      FROM glob(globs=["C:\\Windows\\Temp\\ranchserv.jpg",
+                       "C:\\Program Files\\Common Files\\scvhost.exe"])
+
+  - name: Network
+    query: |
+      SELECT Pid, Laddr, Raddr, State
+      FROM netstat()
+      WHERE Raddr =~ C2IP
